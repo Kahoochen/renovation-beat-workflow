@@ -85,62 +85,86 @@ def draw_25d_text(
     return Image.alpha_composite(base_img, face_layer)
 
 
+THEMES = {
+    "bauhaus": {
+        "show_bars": True,
+        "h1_face": (255, 255, 255, 255),
+        "h1_extrude": (150, 162, 180, 255),
+        "h2_face": (255, 214, 64, 255),
+        "h2_extrude": (176, 118, 12, 255),
+    },
+    "wabisabi": {
+        "show_bars": False,
+        "h1_face": (250, 245, 236, 255),     # Warm linen off-white
+        "h1_extrude": (158, 145, 128, 255),  # Warm microcement taupe
+        "h2_face": (232, 192, 138, 255),     # Warm sand / raw oak gold
+        "h2_extrude": (136, 96, 56, 255),    # Deep raw walnut brown
+    },
+}
+
+
 def generate_cover(
     image_path: str,
     output_path: str,
     title: str,
     subtitle: str,
     font_path: str | None = None,
+    theme: str = "wabisabi",
+    no_bars: bool = False,
 ) -> None:
+    cfg = THEMES.get(theme, THEMES["wabisabi"])
     after = Image.open(image_path).convert("RGB")
     bg = crop_cover(after, W, H)
     bg = ImageEnhance.Contrast(bg).enhance(1.07)
-    bg = ImageEnhance.Color(bg).enhance(1.08)
+    bg = ImageEnhance.Color(bg).enhance(1.06)
     canvas = bg.convert("RGBA")
 
     # Top atmospheric gradient scrim
     scrim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sdraw = ImageDraw.Draw(scrim)
-    scrim_h = int(H * 0.44)
+    scrim_h = int(H * 0.42)
     for y in range(scrim_h):
         t = y / scrim_h
-        alpha = int(205 * ((1 - t) ** 1.55))
-        sdraw.line([(0, y), (W, y)], fill=(10, 12, 18, alpha))
+        alpha = int(195 * ((1 - t) ** 1.55))
+        sdraw.line([(0, y), (W, y)], fill=(18, 15, 12, alpha))
     canvas = Image.alpha_composite(canvas, scrim)
 
     LEFT_X = 68
-    TOP_Y = 78
+    TOP_Y = 82
 
-    # 2.5D floating Bauhaus 3-color geometric blocks
-    geo_shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gs_draw = ImageDraw.Draw(geo_shadow)
-    blocks = [
-        (LEFT_X, TOP_Y, LEFT_X + 54, TOP_Y + 14, (228, 56, 44, 255), (145, 28, 22, 255)),
-        (LEFT_X + 66, TOP_Y, LEFT_X + 120, TOP_Y + 14, (255, 208, 48, 255), (175, 130, 15, 255)),
-        (LEFT_X + 132, TOP_Y, LEFT_X + 186, TOP_Y + 14, (34, 102, 224, 255), (18, 56, 135, 255)),
-    ]
-    for x0, y0, x1, y1, _, _ in blocks:
-        gs_draw.rounded_rectangle([x0 + 4, y0 + 8, x1 + 4, y1 + 8], radius=4, fill=(0, 0, 0, 150))
-    geo_shadow = geo_shadow.filter(ImageFilter.GaussianBlur(radius=8))
-    canvas = Image.alpha_composite(canvas, geo_shadow)
+    show_bars = cfg["show_bars"] and not no_bars
+    if show_bars:
+        geo_shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gs_draw = ImageDraw.Draw(geo_shadow)
+        blocks = [
+            (LEFT_X, TOP_Y, LEFT_X + 54, TOP_Y + 14, (228, 56, 44, 255), (145, 28, 22, 255)),
+            (LEFT_X + 66, TOP_Y, LEFT_X + 120, TOP_Y + 14, (255, 208, 48, 255), (175, 130, 15, 255)),
+            (LEFT_X + 132, TOP_Y, LEFT_X + 186, TOP_Y + 14, (34, 102, 224, 255), (18, 56, 135, 255)),
+        ]
+        for x0, y0, x1, y1, _, _ in blocks:
+            gs_draw.rounded_rectangle([x0 + 4, y0 + 8, x1 + 4, y1 + 8], radius=4, fill=(0, 0, 0, 150))
+        geo_shadow = geo_shadow.filter(ImageFilter.GaussianBlur(radius=8))
+        canvas = Image.alpha_composite(canvas, geo_shadow)
 
-    g_draw = ImageDraw.Draw(canvas)
-    for x0, y0, x1, y1, face_c, side_c in blocks:
-        g_draw.rounded_rectangle([x0 + 3, y0 + 4, x1 + 3, y1 + 4], radius=3, fill=side_c)
-        g_draw.rounded_rectangle([x0, y0, x1, y1], radius=3, fill=face_c)
+        g_draw = ImageDraw.Draw(canvas)
+        for x0, y0, x1, y1, face_c, side_c in blocks:
+            g_draw.rounded_rectangle([x0 + 3, y0 + 4, x1 + 3, y1 + 4], radius=3, fill=side_c)
+            g_draw.rounded_rectangle([x0, y0, x1, y1], radius=3, fill=face_c)
+        y1 = TOP_Y + 34
+    else:
+        y1 = TOP_Y
 
     font_h1 = load_font(114, font_path)
     font_h2 = load_font(86, font_path)
 
-    y1 = TOP_Y + 34
     canvas = draw_25d_text(
         canvas,
         LEFT_X,
         y1,
         title,
         font_h1,
-        face_color=(255, 255, 255, 255),
-        extrude_color=(150, 162, 180, 255),
+        face_color=cfg["h1_face"],
+        extrude_color=cfg["h1_extrude"],
         depth=8,
         shadow_blur=20,
     )
@@ -152,8 +176,8 @@ def generate_cover(
         y2,
         subtitle,
         font_h2,
-        face_color=(255, 214, 64, 255),
-        extrude_color=(176, 118, 12, 255),
+        face_color=cfg["h2_face"],
+        extrude_color=cfg["h2_extrude"],
         depth=7,
         shadow_blur=18,
     )
@@ -172,15 +196,17 @@ def main() -> None:
     parser.add_argument("--subtitle", default="小改动，大变化", help="第二行副标题")
     parser.add_argument("--output", default="cover_25d.png", help="输出封面路径")
     parser.add_argument("--font", default=None, help="自定义中文字体路径（可选）")
+    parser.add_argument("--theme", default="wabisabi", choices=["wabisabi", "bauhaus"], help="配色主题")
+    parser.add_argument("--no-bars", action="store_true", help="不显示顶部三原色条")
     args = parser.parse_args()
 
     if args.video:
         with tempfile.TemporaryDirectory() as tmpdir:
             frame_path = os.path.join(tmpdir, "frame.png")
             extract_frame(args.video, args.timestamp, frame_path)
-            generate_cover(frame_path, args.output, args.title, args.subtitle, args.font)
+            generate_cover(frame_path, args.output, args.title, args.subtitle, args.font, args.theme, args.no_bars)
     else:
-        generate_cover(args.image, args.output, args.title, args.subtitle, args.font)
+        generate_cover(args.image, args.output, args.title, args.subtitle, args.font, args.theme, args.no_bars)
 
 
 if __name__ == "__main__":
